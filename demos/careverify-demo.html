@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CareVerify live demo: the model proposes, code decides</title>
+<meta name="description" content="Live demo of CareVerify, a prior-authorization documentation checker. Edit a synthetic clinical note and watch quote verification and the decision rules run in your browser.">
+<meta name="theme-color" content="#0b0c14">
+<style>
+:root{--bg:#0b0c14;--card:#12141f;--line:#ffffff22;--ink:#ece8df;--dim:#9a9fb3;--amber:#f0b86e;--teal:#5fd0c4;--bad:#ff8a8a;--mark:#5fd0c433;--markc:#f0b86e40}
+@media(prefers-color-scheme:light){:root{--bg:#f6f3ec;--card:#fff;--line:#00000022;--ink:#1c1b22;--dim:#5d6073;--amber:#a8640f;--teal:#0d7c72;--bad:#b3261e;--mark:#0d7c7224;--markc:#a8640f30}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 60px max(20px,env(safe-area-inset-left))}
+main{max-width:1060px;margin:0 auto}
+a{color:var(--teal)}
+h1{font:400 clamp(28px,4.5vw,44px)/1.1 Georgia,serif;margin:.3em 0 .2em}
+h2{font:400 20px Georgia,serif;margin:0 0 10px}
+.lead{color:var(--dim);max-width:70ch;margin:0 0 14px}
+.note-box{border:1px solid var(--line);border-left:3px solid var(--amber);padding:10px 14px;border-radius:8px;font-size:14px;color:var(--dim);margin:14px 0 22px}
+.note-box strong{color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--amber);outline:none}
+button[aria-pressed=true]{border-color:var(--teal);background:var(--mark)}
+button.go{background:var(--amber);color:#14110a;border-color:var(--amber);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+label.opt{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--dim);margin-right:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+textarea{width:100%;min-height:250px;resize:vertical;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:13.5px/1.6 ui-monospace,Menlo,Consolas,monospace}
+textarea:focus{outline:2px solid var(--teal)}
+ol.stages{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:0 0 12px}
+ol.stages li{font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;color:var(--dim)}
+ol.stages li.on{border-color:var(--amber);color:var(--ink);box-shadow:0 0 10px var(--markc)}
+ol.stages li.done{border-color:var(--teal);color:var(--ink)}
+ol.stages li.skip{border-style:dashed;opacity:.5}
+#log{list-style:none;margin:0 0 14px;padding:0;font-size:13px;color:var(--dim);min-height:20px}
+#log li{padding:2px 0}
+.dec{border-radius:10px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line)}
+.dec strong{display:block;font:600 15px ui-monospace,Menlo,Consolas,monospace}
+.dec span{font-size:14px;color:var(--dim)}
+.dec.ok{border-color:var(--teal);background:var(--mark)}
+.dec.cf{border-color:var(--amber);background:var(--markc)}
+.dec.no{border-color:var(--bad)}
+.dec.no strong{color:var(--bad)}
+.crit{border-top:1px solid var(--line);padding:10px 0;font-size:14px}
+.chip{display:inline-block;font:600 11.5px ui-monospace,Menlo,Consolas,monospace;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin-right:8px}
+.chip.met{color:var(--teal);border-color:var(--teal)}
+.chip.unmet{color:var(--bad);border-color:var(--bad)}
+.q{display:block;margin-top:4px;color:var(--dim);font-size:13px}
+.ver{color:var(--teal)}
+.evi{white-space:pre-wrap;font:13px/1.65 ui-monospace,Menlo,Consolas,monospace;margin:0}
+mark.ev{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
+mark.cf{background:var(--markc);color:inherit;border-radius:3px;padding:0 1px}
+pre.letter{white-space:pre-wrap;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;margin:0;color:var(--dim)}
+.hint{font-size:13px;color:var(--dim);margin:8px 0 0}
+footer{margin-top:28px;font-size:14px;color:var(--dim)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../">&larr; Cinematic portfolio</a> &middot; <a href="../projects.html">All projects</a></p>
+<h1>CareVerify live demo</h1>
+<p class="lead">CareVerify checks a clinical note against a payer's prior-authorization policy, quotes verbatim evidence for every criterion, and drafts a letter. The model proposes. Code verifies and decides.</p>
+<div class="note-box"><strong>What is live here.</strong> De-identification, policy matching, quote verification, the correction filter, the decision rules and the letter template all run as real code in your browser. <strong>What is scripted.</strong> The model stages (extract, scan, audit) return hand-written outputs for these synthetic notes, so no server or API key is involved. The notes and the policy are illustrative, not real patient data or payer rules. Not for clinical use. The real pipeline, with the live model calls, is in the <a href="https://github.com/Davuri124/CareVerify">GitHub repository</a>.</div>
+
+<div class="bar" role="group" aria-label="Sample notes" id="tabs"></div>
+<div class="bar">
+  <label class="opt"><input type="checkbox" id="scan" checked> Contradiction scan</label>
+  <label class="opt"><input type="checkbox" id="para"> Simulate a model that paraphrases a quote</label>
+  <button class="go" id="run">Run audit</button>
+  <button id="reset">Reset note</button>
+</div>
+
+<div class="grid">
+  <section class="card" aria-labelledby="h-note">
+    <h2 id="h-note">Clinical note (editable)</h2>
+    <textarea id="note" spellcheck="false" aria-label="Synthetic clinical note"></textarea>
+    <p class="hint">Edit it, then run again. Delete a quoted sentence and the verifier will refuse to approve.</p>
+    <p class="hint"><strong>Policy used:</strong> <span id="pol"></span></p>
+  </section>
+  <section class="card" aria-labelledby="h-res">
+    <h2 id="h-res">Audit</h2>
+    <ol class="stages" id="stages" aria-label="Pipeline stages"></ol>
+    <ul id="log" aria-live="polite"></ul>
+    <div id="out"></div>
+  </section>
+</div>
+<section class="card" style="margin-top:18px" id="evcard" hidden>
+  <h2>De-identified note, with evidence marked</h2>
+  <p class="hint" style="margin-top:0"><mark class="ev">Verified evidence</mark> <mark class="cf">Verified conflict</mark></p>
+  <pre class="evi" id="evi"></pre>
+</section>
+<section class="card" style="margin-top:18px" id="lcard" hidden>
+  <h2>Drafted letter (a fixed template, built only from verified quotes)</h2>
+  <pre class="letter" id="letter"></pre>
+</section>
+
+<footer>
+  <p>From the build report: on the final code with the contradiction scan on, CareVerify made no false approvals on any labelled set (dev 16/16, held-out 10/10, held-out 2 8/8). These are small, synthetic, builder-written cases, so they show the pipeline behaves as designed, not how it would perform on real charts.</p>
+</footer>
+</main>
+<script>
+const POLICY={cpt:"72148",name:"MRI lumbar spine without contrast (illustrative)",criteria:[
+  {id:"P1",text:"Low back pain for at least 6 weeks"},
+  {id:"P2",text:"Conservative therapy tried (physical therapy or an NSAID)"},
+  {id:"P3",text:"Objective neurological deficit on exam"}]};
+const CASES=[
+{title:"Clear approval",note:`Patient: Alex Rivera
+Requested: MRI lumbar spine without contrast (CPT 72148)
+Diagnosis: Lumbar radiculopathy
+History: Low back pain radiating to the right leg for 8 weeks.
+Treatment: Completed 6 weeks of physical therapy and daily naproxen without relief.
+Exam: Right EHL weakness 4/5. Straight leg raise positive on the right.
+Plan: MRI to evaluate for disc herniation before specialist referral.`,
+ audit:[{id:"P1",status:"met",quote:"Low back pain radiating to the right leg for 8 weeks"},
+        {id:"P2",status:"met",quote:"Completed 6 weeks of physical therapy and daily naproxen"},
+        {id:"P3",status:"met",quote:"Right EHL weakness 4/5"}],scan:[]},
+{title:"Missing evidence",note:`Patient: Jordan Lee
+Requested: MRI lumbar spine without contrast (CPT 72148)
+Diagnosis: Lumbar radiculopathy
+History: Low back pain for 8 weeks.
+Treatment: No physical therapy or medication trial yet; patient wants imaging first.
+Exam: Right EHL weakness 4/5.
+Plan: MRI requested.`,
+ audit:[{id:"P1",status:"met",quote:"Low back pain for 8 weeks"},
+        {id:"P2",status:"unmet",quote:null,why:"No conservative therapy is documented."},
+        {id:"P3",status:"met",quote:"Right EHL weakness 4/5"}],scan:[]},
+{title:"Contradiction",note:`Patient: Sam Patel
+Requested: MRI lumbar spine without contrast (CPT 72148)
+Diagnosis: Lumbar radiculopathy
+History: Low back pain for 8 weeks, radiating to the right leg.
+Treatment: Completed 3 weeks of physical therapy.
+Exam: Right EHL weakness 4/5.
+Interval note: Pain began 3 weeks ago after lifting a box.`,
+ audit:[{id:"P1",status:"met",quote:"Low back pain for 8 weeks"},
+        {id:"P2",status:"met",quote:"Completed 3 weeks of physical therapy"},
+        {id:"P3",status:"met",quote:"Right EHL weakness 4/5"}],
+ scan:[{a:"Low back pain for 8 weeks",b:"Pain began 3 weeks ago after lifting a box",why:"Pain duration is stated as 8 weeks and as 3 weeks."}]},
+{title:"In-note correction",note:`Patient: Riley Chen
+Requested: MRI lumbar spine without contrast (CPT 72148)
+Diagnosis: Lumbar radiculopathy
+History: Low back pain for 3 weeks.
+Correction: pain has lasted 8 weeks; the 3 weeks above was entered in error.
+Treatment: Completed 6 weeks of physical therapy.
+Exam: Right EHL weakness 4/5.`,
+ audit:[{id:"P1",status:"met",quote:"pain has lasted 8 weeks"},
+        {id:"P2",status:"met",quote:"Completed 6 weeks of physical therapy"},
+        {id:"P3",status:"met",quote:"Right EHL weakness 4/5"}],
+ scan:[{a:"Low back pain for 3 weeks",b:"pain has lasted 8 weeks; the 3 weeks above was entered in error",why:"Pain duration is stated as 3 weeks and as 8 weeks."}]}
+];
+const STAGES=["Intake","Extract","Policy","Scan","Audit","Verify","Decide","Report"];
+const MARK=/\b(correct(ed|ion)|amended|addendum|entered in error)\b/i;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches,sleep=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
+let cur=0,running=false;
+$("#pol").textContent="CPT "+POLICY.cpt+", "+POLICY.name+". Criteria: "+POLICY.criteria.map(c=>c.text).join("; ")+".";
+$("#stages").innerHTML=STAGES.map((s,i)=>`<li data-i="${i}">${s}</li>`).join("");
+const st=(i,c)=>{const e=$(`#stages li[data-i="${i}"]`);e.className=c};
+const log=m=>$("#log").insertAdjacentHTML("beforeend",`<li>${esc(m)}</li>`);
+function clearUI(){$("#log").innerHTML="";$("#out").innerHTML="";$("#evcard").hidden=$("#lcard").hidden=true;document.querySelectorAll("#stages li").forEach(l=>l.className="")}
+function pick(i){cur=i;$("#note").value=CASES[i].note;document.querySelectorAll("#tabs button").forEach((b,j)=>b.setAttribute("aria-pressed",j==i));clearUI()}
+$("#tabs").innerHTML=CASES.map((c,i)=>`<button data-i="${i}" aria-pressed="false">${c.title}</button>`).join("");
+$("#tabs").onclick=e=>{const b=e.target.closest("button");if(b&&!running)pick(+b.dataset.i)};
+$("#reset").onclick=()=>{if(!running)pick(cur)};
+$("#run").onclick=run;
+const lineAt=(n,i)=>{const s=n.lastIndexOf("\n",i)+1,e=n.indexOf("\n",i);return n.slice(s,e<0?n.length:e)};
+
+async function run(){
+  if(running)return;running=true;$("#run").disabled=true;clearUI();
+  const C=CASES[cur],scan=$("#scan").checked,para=$("#para").checked,raw=$("#note").value;
+  const end=(label,why)=>{$("#out").innerHTML=`<div class="dec no"><strong>${label}</strong><span>${esc(why)}</span></div>`;running=false;$("#run").disabled=false};
+  st(0,"on");await sleep(450);
+  if(raw.length>20000){st(0,"");return end("REJECTED","The note is longer than 20,000 characters (HTTP 413).")}
+  let masks=0;const note=raw.replace(/(Patient:[ \t]*)[A-Z][\w'’-]*(?:[ \t]+[A-Z][\w'’-]*)*/g,(m,p)=>{masks++;return p+"[NAME]"});
+  log(`Intake: ${masks} name(s) masked by regex (not HIPAA-grade).`);st(0,"done");
+  st(1,"on");await sleep(450);
+  const cpt=(note.match(/CPT\s*(\d{5})/i)||[])[1],dx=(note.match(/Diagnosis:\s*(.+)/i)||[])[1];
+  log(`Extract (scripted model output): CPT ${cpt||"none"}, diagnosis ${dx||"none"}.`);st(1,"done");
+  st(2,"on");await sleep(450);
+  if(cpt!==POLICY.cpt){st(2,"");return end("REFUSED_NO_POLICY",`No policy matches CPT ${cpt||"(none found)"}. CareVerify refuses instead of guessing.`)}
+  log(`Policy: matched CPT ${cpt}.`);st(2,"done");
+  if(scan){st(3,"on");await sleep(450);log(`Scan (scripted model output): ${C.scan.length} candidate conflict pair(s).`);st(3,"done")}else{st(3,"skip");log("Scan skipped (contradiction scan is off).")}
+  st(4,"on");await sleep(450);
+  const R=C.audit.map(a=>({...a,exact:a.quote}));
+  if(para){const f=R.find(r=>r.status==="met");if(f){f.quote="Patient has "+f.quote;log(`Audit (scripted): ${f.id} came back with a paraphrased quote (simulated).`)}}
+  log("Audit (scripted model output): each criterion marked met or unmet.");st(4,"done");
+  st(5,"on");await sleep(450);
+  R.forEach(r=>{
+    if(r.status!=="met")return;
+    let idx=note.indexOf(r.quote);
+    if(idx<0){log(`Verify: ${r.id} quote not found in the note. Retrying with a correction prompt.`);r.quote=r.exact;r.retried=true;idx=note.indexOf(r.quote)}
+    if(idx<0){r.status="unmet";r.ungrounded=true;r.why="No verbatim quote could be found in the note, so this criterion is unmet."}
+    else{r.idx=idx;if(r.retried)log(`Verify: ${r.id} verified after the retry.`)}
+  });
+  const pairs=[];
+  (scan?C.scan:[]).forEach(p=>{
+    const ia=note.indexOf(p.a),ib=note.indexOf(p.b);
+    if(ia<0||ib<0)return log("Verify: a conflict pair was dropped because a quote is not in the note.");
+    if(ia<ib+p.b.length&&ib<ia+p.a.length)return log("Verify: a conflict pair was dropped because both quotes sit in the same place.");
+    if(MARK.test(lineAt(note,ia))||MARK.test(lineAt(note,ib)))return log("Verify: a conflict pair was dropped because it sits on a line with an explicit correction marker.");
+    pairs.push({...p,ia,ib});log("Verify: conflict pair confirmed, both quotes verbatim and in different places.");
+  });
+  st(5,"done");
+  st(6,"on");await sleep(450);
+  const amb=R.some(r=>r.status==="ambiguous"),unm=R.some(r=>r.status==="unmet");
+  let dec=amb?"CONFLICTING_DOCUMENTATION":unm?"LIKELY_DENIAL_MISSING_EVIDENCE":"APPROVED";
+  if(dec==="APPROVED"&&pairs.length)dec="CONFLICTING_DOCUMENTATION";
+  st(6,"done");st(7,"on");await sleep(350);
+  const meta={APPROVED:["ok","Every criterion has a verified quote and nothing conflicts. A person still reviews before anything is submitted."],
+    CONFLICTING_DOCUMENTATION:["cf","The note contradicts itself. It goes to a human reviewer and CareVerify does not pick a side."],
+    LIKELY_DENIAL_MISSING_EVIDENCE:["no","Evidence is missing for at least one criterion. A denial is never softened."]}[dec];
+  const rows=R.map(r=>{const c=POLICY.criteria.find(x=>x.id===r.id);
+    return `<div class="crit"><span class="chip ${r.status}">${r.status}</span>${esc(c.text)}${r.status==="met"?`<span class="q">“${esc(r.quote)}” <span class="ver">verified at character ${r.idx}${r.retried?", after a retry":""}</span></span>`:`<span class="q">${esc(r.why||"")}</span>`}</div>`}).join("");
+  const prow=pairs.map(p=>`<div class="crit"><span class="chip unmet">conflict</span>${esc(p.why)}<span class="q">“${esc(p.a)}” and “${esc(p.b)}”</span></div>`).join("");
+  $("#out").innerHTML=`<div class="dec ${meta[0]}"><strong>${dec}</strong><span>${meta[1]}</span></div>${rows}${prow}`;
+  // evidence view
+  const rg=[];R.forEach(r=>{if(r.status==="met")rg.push([r.idx,r.idx+r.quote.length,"ev"])});pairs.forEach(p=>{rg.push([p.ia,p.ia+p.a.length,"cf"],[p.ib,p.ib+p.b.length,"cf"])});
+  rg.sort((a,b)=>a[0]-b[0]);let html="",pos=0;
+  rg.forEach(([s,e,c])=>{if(s<pos)return;html+=esc(note.slice(pos,s))+`<mark class="${c}">${esc(note.slice(s,e))}</mark>`;pos=e});
+  $("#evi").innerHTML=html+esc(note.slice(pos));$("#evcard").hidden=false;
+  // letter: fixed template, verified quotes only
+  const label={APPROVED:"Documentation supports the request",CONFLICTING_DOCUMENTATION:"Documentation is contradictory: refer to a human reviewer",LIKELY_DENIAL_MISSING_EVIDENCE:"Likely denial: required evidence is missing"}[dec];
+  let L=`Re: Prior authorization, CPT ${POLICY.cpt}, ${POLICY.name}\nResult of the documentation check: ${label}\n\n`;
+  R.forEach(r=>{const c=POLICY.criteria.find(x=>x.id===r.id);L+=`- ${c.text}: ${r.status.toUpperCase()}`+(r.status==="met"?`\n    "${r.quote}"`:"")+"\n"});
+  pairs.forEach(p=>{L+=`\nConflict: "${p.a}" versus "${p.b}"\n`});
+  L+="\nThis is a documentation check for human review. It is not a coverage decision and not medical advice.";
+  $("#letter").textContent=L;$("#lcard").hidden=false;
+  st(7,"done");running=false;$("#run").disabled=false;
+}
+pick(0);
+</script>
+</body>
+</html>
