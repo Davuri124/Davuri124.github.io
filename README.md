@@ -61,10 +61,6 @@ Full reports and write-ups are in [`papers/`](papers/). Code for each project is
 - **Data Engineering Intern**, Intarinz, May–Jul 2024: AWS data pipelines with quality checks and lineage tracking
 - **JEE Mains 2022:** All India Rank 1364 (CRL), category rank 26, out of 1.2 million candidates
 
-## Looking for
-
-AI/ML research engineering roles, and technical or content writing work. Résumés: [research](resume/Agnes_Teresa_Davuri_Research_Resume.pdf) · [writing](resume/Agnes_Teresa_Davuri_Writer_Resume.pdf)
-
 ---
 
 <details>
